@@ -71,12 +71,10 @@ final class SharedInfoWindow extends JFrame {
         try {
             List<SharedEntity> boxes = this.behaviour.getSharedBoxes();
             List<SharedEntity> npcs = this.behaviour.getSharedNpcs();
-            List<SharedEntity> players = this.behaviour.getSharedPlayers();
 
             Map<String, Group> groups = new TreeMap<>();
             addAll(groups, boxes, "BOX");
             addAll(groups, npcs, "NPC");
-            addAll(groups, players, "PLAYER");
 
             StringBuilder out = new StringBuilder();
             out.append("This instance: ").append(this.behaviour.instanceName())
@@ -85,7 +83,7 @@ final class SharedInfoWindow extends JFrame {
                     .append("   |   sharing: ").append(this.behaviour.isEnabled() ? "ON" : "OFF")
                     .append('\n');
             out.append("Shared by the instances on this map: ").append(boxes.size()).append(" boxes, ")
-                    .append(npcs.size()).append(" NPCs, ").append(players.size()).append(" players")
+                    .append(npcs.size()).append(" NPCs")
                     .append("   |   peers on this map: ").append(this.behaviour.getPeerCount())
                     .append('\n');
             out.append("Bus: ").append(LocalBusView.directory())
@@ -119,8 +117,7 @@ final class SharedInfoWindow extends JFrame {
                 Group group = entry.getValue();
                 out.append("  [").append(entry.getKey()).append("]  ")
                         .append(group.boxes).append(" boxes, ")
-                        .append(group.npcs).append(" NPCs, ")
-                        .append(group.players).append(" players\n");
+                        .append(group.npcs).append(" NPCs\n");
 
                 for (String line : group.lines) {
                     if (lines++ >= MAX_LINES) {
@@ -198,15 +195,12 @@ final class SharedInfoWindow extends JFrame {
         private final List<String> lines = new ArrayList<>();
         private int boxes;
         private int npcs;
-        private int players;
 
         private void add(String type, String line) {
             if ("BOX".equals(type)) {
                 this.boxes++;
-            } else if ("NPC".equals(type)) {
-                this.npcs++;
             } else {
-                this.players++;
+                this.npcs++;
             }
             this.lines.add(line);
         }

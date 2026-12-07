@@ -14,14 +14,18 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import javax.swing.JComponent;
 
 import com.deeme.types.VerifierChecker;
 import com.deeme.types.backpage.Utils;
+import com.deemeplus.behaviors.sharedinfo.SharedEntity;
 import com.deemeplus.behaviors.sharedinfo.SharedInfoBehaviour;
 import com.deemeplus.behaviors.sharedinfo.SharedInfoConfig;
 
@@ -32,24 +36,40 @@ import eu.darkbot.api.extensions.Feature;
 import eu.darkbot.api.extensions.FeatureInfo;
 import eu.darkbot.api.extensions.PluginInfo;
 import eu.darkbot.api.game.entities.Box;
+import eu.darkbot.api.game.entities.FakeEntity;
 import eu.darkbot.api.game.entities.Npc;
-import eu.darkbot.api.game.entities.Player;
 import eu.darkbot.api.game.other.GameMap;
+import eu.darkbot.api.game.other.Location;
 import eu.darkbot.api.managers.AuthAPI;
 import eu.darkbot.api.managers.EntitiesAPI;
 import eu.darkbot.api.managers.ExtensionsAPI;
 import eu.darkbot.api.managers.HeroAPI;
 import eu.darkbot.api.managers.I18nAPI;
 
-@Feature(name = "Shared Info [PLUS]", description = "Shares the boxes, NPCs and players seen by each bot with the other bot instances running on the same computer")
+@Feature(name = "Shared Info [PLUS]", description = "Shares the boxes and NPCs seen by each bot with the other bot instances running on the same computer")
 public class SharedInfo extends SharedInfoBehaviour implements ExtraMenus {
     /**
      * Build marker written to the bot log when the feature starts, so it is
      * possible to tell at a glance which version of the code is loaded.
      */
-    static final String BUILD = "shared-info-2026-12-07.4";
+    static final String BUILD = "shared-info-2026-12-07.12";
 
     private static final long STARTUP_RETRY_MILLIS = 10000L;
+    /**
+     * Fakes are created without a timer (-1 means no timeout) and are expired
+     * explicitly with {@code setTimeout(0)} once the peer that reported the
+     * entity stops doing so.
+     */
+    private static final long FAKE_NO_TIMEOUT = -1L;
+    private static final long FAKE_SYNC_MILLIS = 1000L;
+    private static final java.util.concurrent.atomic.AtomicLong FAKE_ADDRESS =
+            new java.util.concurrent.atomic.AtomicLong(0x7F00_0000_0000_0000L);
+    /**
+     * DarkBot allocates fake entity ids starting at {@link Integer#MIN_VALUE}
+     * and counting up. Real boxes use small negative ids and NPCs positive
+     * ones, so anything below this threshold is a fake entity.
+     */
+    private static final int FAKE_ID_THRESHOLD = -1_000_000;
 
     private final I18nAPI i18n;
     private final HeroAPI hero;
@@ -62,7 +82,10 @@ public class SharedInfo extends SharedInfoBehaviour implements ExtraMenus {
     private boolean startupLogged = false;
     private long nextStartupAttempt = 0L;
     private long nextCycle = 0L;
+    private long nextFakeSync = 0L;
     private Map<String, Integer> lastPeerCounts = new HashMap<>();
+    private final Map<String, FakeEntity> fakeEntities = new LinkedHashMap<>();
+    private String lastFakeSignature = "";
     private String lastError = "";
 
     public SharedInfo(PluginAPI api) throws SecurityException {
@@ -98,10 +121,187 @@ public class SharedInfo extends SharedInfoBehaviour implements ExtraMenus {
         try {
             long now = System.currentTimeMillis();
             logStartup(now);
+            syncFakeEntities(now);
             logCycle(now);
         } catch (RuntimeException error) {
             logError("tracing the shared information", error);
         }
+    }
+
+    /**
+     * Boxes and NPCs reported by the other instances are recreated here as fake
+     * entities, so the map renderer paints them exactly like the real ones.
+     * Players are ignored: DarkBot has no fake player entity.
+     */
+    private void syncFakeEntities(long now) {
+        if (now < this.nextFakeSync) {
+            return;
+        }
+        this.nextFakeSync = now + FAKE_SYNC_MILLIS;
+
+        SharedInfoConfig config = config();
+        if (config == null || !config.enabled) {
+            clearFakeEntities();
+            return;
+        }
+
+        try {
+            Set<String> current = new HashSet<>();
+            for (SharedEntity entity : getSharedEntities()) {
+                if (!isShareable(entity)) {
+                    continue;
+                }
+
+                String key = fakeKey(entity);
+                FakeEntity fake = this.fakeEntities.get(key);
+                if (fake == null || !fake.isValid()) {
+                    // DarkBot removes a fake when it is selected or when its
+                    // keep-alive expires; recreate it while the peer still
+                    // reports the entity.
+                    fake = createFakeEntity(entity);
+                    if (fake == null) {
+                        continue;
+                    }
+                    this.fakeEntities.put(key, fake);
+                } else {
+                    fake.setLocation(Location.of(entity.getX(), entity.getY()));
+                }
+                current.add(key);
+            }
+
+            // Entities that are no longer shared are expired right away.
+            expireFakesNotIn(current);
+            logFakeEntities();
+        } catch (RuntimeException error) {
+            logError("creating the shared fake entities", error);
+        }
+    }
+
+    private FakeEntity createFakeEntity(SharedEntity entity) {
+        String name = entity.getName() == null ? "" : entity.getName().trim();
+        if (name.isEmpty()) {
+            name = entity.getType() == SharedEntity.Type.BOX ? "Box" : "NPC";
+        }
+
+        try {
+            FakeEntity.Builder builder = this.entities.fakeEntityBuilder()
+                    .keepAlive(FAKE_NO_TIMEOUT)
+                    // The shared entity was seen by another instance: keep it
+                    // on screen until it expires instead of removing it as
+                    // soon as this bot selects it.
+                    .removeOnSelect(false)
+                    .location(Location.of(entity.getX(), entity.getY()));
+
+            FakeEntity fake = entity.getType() == SharedEntity.Type.BOX ? builder.box(name) : builder.npc(name);
+            if (fake != null) {
+                // DarkBot compares entity addresses with the hero and pet ones
+                // when cleaning up. Fakes have address 0 and bots without a pet
+                // have pet address 0 too, so the fake is removed right away.
+                // Give it a unique, non-zero address to keep it alive.
+                long fakeAddress = 0L;
+                if (fake instanceof com.github.manolo8.darkbot.core.entities.Entity) {
+                    com.github.manolo8.darkbot.core.entities.Entity core =
+                            (com.github.manolo8.darkbot.core.entities.Entity) fake;
+                    core.address = FAKE_ADDRESS.incrementAndGet();
+                    fakeAddress = core.address;
+                }
+                System.out.println("[Shared Info] fake-created | " + entity.getType() + " " + name
+                        + " | id: " + fake.getId()
+                        + " | address: " + fakeAddress
+                        + " | at: " + Math.round(entity.getX()) + "," + Math.round(entity.getY())
+                        + " | from: " + entity.getSource());
+            }
+            return fake;
+        } catch (RuntimeException error) {
+            logError("creating a fake " + entity.getType() + " for " + name, error);
+            return null;
+        }
+    }
+
+    private void expireFakesNotIn(Set<String> current) {
+        java.util.Iterator<Map.Entry<String, FakeEntity>> iterator = this.fakeEntities.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, FakeEntity> entry = iterator.next();
+            if (current.contains(entry.getKey())) {
+                continue;
+            }
+            expire(entry.getValue());
+            iterator.remove();
+        }
+    }
+
+    private void clearFakeEntities() {
+        for (FakeEntity fake : this.fakeEntities.values()) {
+            expire(fake);
+        }
+        this.fakeEntities.clear();
+        this.lastFakeSignature = "";
+    }
+
+    private static void expire(FakeEntity fake) {
+        if (fake == null) {
+            return;
+        }
+        // setTimeout(0) is not usable: DarkBot's Timer requires a positive
+        // fuse. Marking the entity as removed is what EntityList checks on
+        // every tick to drop it from the boxes/npcs lists.
+        if (fake instanceof com.github.manolo8.darkbot.core.entities.Entity) {
+            ((com.github.manolo8.darkbot.core.entities.Entity) fake).removed();
+        }
+    }
+
+    /**
+     * Fake entities created from the shared list have negative ids; they must
+     * not be turned into fakes again, or every instance would echo them back.
+     */
+    private static boolean isShareable(SharedEntity entity) {
+        if (entity == null || entity.getType() == null || entity.getId() < FAKE_ID_THRESHOLD) {
+            return false;
+        }
+        return entity.getType() == SharedEntity.Type.BOX || entity.getType() == SharedEntity.Type.NPC;
+    }
+
+    private static String fakeKey(SharedEntity entity) {
+        // NPC ids are stable across instances. Box ids are local to each bot,
+        // so a box is identified by its type and position instead.
+        if (entity.getType() == SharedEntity.Type.NPC && entity.getId() > FAKE_ID_THRESHOLD
+                && entity.getId() != 0) {
+            return "NPC:" + entity.getId();
+        }
+        return entity.getType().name() + ":" + entity.getName() + ":" + Math.round(entity.getX()) + ":"
+                + Math.round(entity.getY());
+    }
+
+    /**
+     * Prints one line whenever the number of fake entities changes, so the
+     * shared markers can be verified from the bot log.
+     */
+    private void logFakeEntities() {
+        int boxes = 0;
+        int npcs = 0;
+        for (Map.Entry<String, FakeEntity> entry : this.fakeEntities.entrySet()) {
+            FakeEntity fake = entry.getValue();
+            if (fake == null || !fake.isValid()) {
+                continue;
+            }
+            if (entry.getKey().startsWith("BOX:")) {
+                boxes++;
+            } else {
+                npcs++;
+            }
+        }
+
+        String signature = mapLabel() + "|" + boxes + "|" + npcs;
+        if (signature.equals(this.lastFakeSignature)) {
+            return;
+        }
+        this.lastFakeSignature = signature;
+
+        System.out.println("[Shared Info] fake | instance: " + instanceName()
+                + " | map: " + mapLabel()
+                + " | fake entities alive on the map: " + boxes + " boxes, " + npcs + " NPCs"
+                + " (players are not shared)"
+                + (boxes + npcs == 0 ? " | nothing shared by the other instances right now" : ""));
     }
 
     @Override
@@ -180,11 +380,11 @@ public class SharedInfo extends SharedInfoBehaviour implements ExtraMenus {
                 + " | map: " + mapText
                 + " | server group: " + groupText
                 + " | enabled: " + enabled
-                + " | publishing: " + own[0] + " boxes, " + own[1] + " NPCs, " + own[2] + " players"
+                + " | publishing: " + own[0] + " boxes, " + own[1] + " NPCs"
                 + " | peers on this map: " + peers.size()
                 + (peers.isEmpty() ? " (nobody else is on this map)" : " " + describePeers(peers))
                 + " | merged from peers: " + getSharedBoxes().size() + " boxes, "
-                + getSharedNpcs().size() + " NPCs, " + getSharedPlayers().size() + " players"
+                + getSharedNpcs().size() + " NPCs"
                 + " | bus files: " + bus.size());
 
         logPeerChanges(peers, mapText);
@@ -229,33 +429,25 @@ public class SharedInfo extends SharedInfoBehaviour implements ExtraMenus {
     private int[] ownCounts(SharedInfoConfig config) {
         int boxes = 0;
         int npcs = 0;
-        int players = 0;
         try {
             if (config == null || config.shareBoxes) {
                 for (Box box : this.entities.getBoxes()) {
-                    if (box != null && box.isValid()) {
+                    if (box != null && box.isValid() && !FakeEntity.isFakeEntity(box)) {
                         boxes++;
                     }
                 }
             }
             if (config == null || config.shareNpcs) {
                 for (Npc npc : this.entities.getNpcs()) {
-                    if (npc != null && npc.isValid()) {
+                    if (npc != null && npc.isValid() && !FakeEntity.isFakeEntity(npc)) {
                         npcs++;
-                    }
-                }
-            }
-            if (config == null || config.sharePlayers) {
-                for (Player player : this.entities.getPlayers()) {
-                    if (player != null && player.isValid()) {
-                        players++;
                     }
                 }
             }
         } catch (RuntimeException error) {
             logError("counting the entities this instance sees", error);
         }
-        return new int[] { boxes, npcs, players };
+        return new int[] { boxes, npcs };
     }
 
     private Map<String, Integer> sameMapPeers(List<LocalBusView.BusInstance> bus, int mapId, String group) {
