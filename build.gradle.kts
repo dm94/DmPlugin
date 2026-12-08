@@ -1,6 +1,7 @@
 
 plugins {
     id("org.gradle.java-library")
+    jacoco
 }
 
 buildscript {
@@ -36,11 +37,26 @@ dependencies {
     implementation(files("private.jar"))
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testImplementation("org.mockito:mockito-core:4.10.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.3")
+}
+
+jacoco {
+    toolVersion = "0.8.11"
 }
 
 tasks.test {
     useJUnitPlatform()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        csv.required.set(true)
+        html.required.set(true)
+    }
 }
 
 tasks.register<proguard.gradle.ProGuardTask>("proguard") {
