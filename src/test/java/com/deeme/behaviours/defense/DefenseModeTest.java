@@ -86,18 +86,13 @@ class DefenseModeTest {
     }
 
     @Test
-    void enemyOnlyModeNeedsBothFlags() {
+    void enemyOnlyModeFollowsOnlyAttackEnemies() {
         DefenseConfig config = new DefenseConfig();
 
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         assertTrue(call(mode(config), "isEnemyOnlyMode", NO_ARGS));
 
-        config.defendEvenAreNotEnemies = true;
-        assertFalse(call(mode(config), "isEnemyOnlyMode", NO_ARGS));
-
         config.onlyAttackEnemies = false;
-        config.defendEvenAreNotEnemies = false;
         assertFalse(call(mode(config), "isEnemyOnlyMode", NO_ARGS));
     }
 
@@ -121,7 +116,6 @@ class DefenseModeTest {
     void inEnemyOnlyModeOnlyEnemyPlayersAreAllowed() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         DefenseMode mode = mode(config);
 
         assertFalse(call(mode, "isAllowedTarget", ENTITY_ARG,
@@ -294,7 +288,6 @@ class DefenseModeTest {
     void dropsPreviousTargetsThatAreNotAllowedInEnemyOnlyMode() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         DefenseMode mode = mode(config);
         Player friendly = player(2, true, false, 0, Diplomacy.NONE);
         LocationInfo location = mock(LocationInfo.class);

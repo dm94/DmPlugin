@@ -223,7 +223,7 @@ public class DefenseMode implements Behavior, Configurable<DefenseConfig> {
     }
 
     private boolean isEnemyOnlyMode() {
-        return defenseConfig.onlyAttackEnemies && !defenseConfig.defendEvenAreNotEnemies;
+        return defenseConfig.onlyAttackEnemies;
     }
 
     private boolean isIgnoredPlayer(int playerId) {

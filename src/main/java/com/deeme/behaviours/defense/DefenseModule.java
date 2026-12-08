@@ -144,7 +144,7 @@ public class DefenseModule extends TemporalModule {
     }
 
     private boolean isEnemyOnlyMode() {
-        return defenseConfig.onlyAttackEnemies && !defenseConfig.defendEvenAreNotEnemies;
+        return defenseConfig.onlyAttackEnemies;
     }
 
     private boolean canSendAttack() {

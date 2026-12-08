@@ -74,20 +74,14 @@ class DefenseModuleTest {
     }
 
     @Test
-    void enemyOnlyModeNeedsBothFlags() {
+    void enemyOnlyModeFollowsOnlyAttackEnemies() {
         DefenseConfig config = new DefenseConfig();
 
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         assertTrue(callBoolean(module(config, hero(), mock(MovementAPI.class), attacker(null), null),
                 "isEnemyOnlyMode", NO_ARGS));
 
-        config.defendEvenAreNotEnemies = true;
-        assertFalse(callBoolean(module(config, hero(), mock(MovementAPI.class), attacker(null), null),
-                "isEnemyOnlyMode", NO_ARGS));
-
         config.onlyAttackEnemies = false;
-        config.defendEvenAreNotEnemies = false;
         assertFalse(callBoolean(module(config, hero(), mock(MovementAPI.class), attacker(null), null),
                 "isEnemyOnlyMode", NO_ARGS));
     }
@@ -106,7 +100,6 @@ class DefenseModuleTest {
     void detectsPetsAndFriendlyPlayersAsNonEnemyTargets() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         DefenseModule module = module(config, hero(), mock(MovementAPI.class), attacker(null), null);
 
         assertFalse(callBoolean(module, "isNonEnemyTarget", ENTITY_ARG, new Object[] { null }));
@@ -211,7 +204,6 @@ class DefenseModuleTest {
     void stopsDefendingAFriendlyTargetInEnemyOnlyMode() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         Player friendly = player(10, true, false);
         HeroAPI hero = hero();
         when(hero.getLocalTarget()).thenReturn(friendly);
@@ -228,7 +220,6 @@ class DefenseModuleTest {
     void canSendAttackUnlessANonEnemyIsTargeted() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         HeroAPI hero = hero();
         DefenseModule module = module(config, hero, mock(MovementAPI.class), attacker(null), null);
 
@@ -243,7 +234,6 @@ class DefenseModuleTest {
     void cannotSendAttackWhenTheAttackerTargetsANonEnemy() {
         DefenseConfig config = new DefenseConfig();
         config.onlyAttackEnemies = true;
-        config.defendEvenAreNotEnemies = false;
         Player friendly = player(2, true, false);
         DefenseModule module = module(config, hero(), mock(MovementAPI.class), attacker(friendly), null);
 
