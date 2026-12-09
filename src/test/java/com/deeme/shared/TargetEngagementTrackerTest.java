@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Field;
+
 import org.junit.jupiter.api.Test;
 
 import eu.darkbot.api.game.entities.Ship;
@@ -13,6 +15,17 @@ import eu.darkbot.api.game.other.Health;
 import eu.darkbot.api.managers.HeroAPI;
 
 class TargetEngagementTrackerTest {
+
+    /** Frees the one second check interval so the next call counts immediately. */
+    private static void forceNextCheck(TargetEngagementTracker tracker) {
+        try {
+            Field nextCheck = TargetEngagementTracker.class.getDeclaredField("nextCheck");
+            nextCheck.setAccessible(true);
+            nextCheck.setLong(tracker, 0);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
 
     private static Ship target(int id, Integer hp) {
         Ship ship = mock(Ship.class);
@@ -43,9 +56,16 @@ class TargetEngagementTrackerTest {
 
     @Test
     void aNewTargetStartsTheCounterAgain() {
-        HeroAPI hero = mock(HeroAPI.class);
-        TargetEngagementTracker tracker = new TargetEngagementTracker(hero);
+        TargetEngagementTracker tracker = new TargetEngagementTracker(mock(HeroAPI.class));
 
+        // Two checks without a target make the counter grow to 2/5
+        assertFalse(tracker.isTimeOut(null, 5, 100));
+        forceNextCheck(tracker);
+        assertFalse(tracker.isTimeOut(null, 5, 100));
+        assertEquals("2/5", tracker.getStatus(5));
+
+        // A different target must restart the counter instead of keeping 2/5
+        forceNextCheck(tracker);
         assertFalse(tracker.isTimeOut(target(7, 100), 5, 100));
         assertEquals("1/5", tracker.getStatus(5));
     }

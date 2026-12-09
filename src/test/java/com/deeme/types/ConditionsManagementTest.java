@@ -21,6 +21,7 @@ import eu.darkbot.api.game.items.Item;
 import eu.darkbot.api.game.items.ItemFlag;
 import eu.darkbot.api.game.items.ItemUseResult;
 import eu.darkbot.api.game.items.SelectableItem;
+import eu.darkbot.api.game.items.SelectableItem.Rocket;
 import eu.darkbot.api.managers.HeroItemsAPI;
 
 class ConditionsManagementTest {
@@ -80,10 +81,19 @@ class ConditionsManagementTest {
         useItemReturns(items, ItemUseResult.SUCCESS);
 
         assertTrue(manager(api, items).useKeyWithConditions(condition, selectable));
+    }
 
+    @Test
+    void doesNotUseTheItemWhenTheConditionDeniesIt() {
+        PluginAPI api = mock(PluginAPI.class);
+        HeroItemsAPI items = mock(HeroItemsAPI.class);
+        SelectableItem selectable = mock(SelectableItem.class);
         Condition denied = mock(Condition.class);
         when(denied.get(api)).thenReturn(Condition.Result.DENY);
+        useItemReturns(items, ItemUseResult.SUCCESS);
+
         assertFalse(manager(api, items).useKeyWithConditions(denied, selectable));
+        verify(items, never()).useItem(any(), anyDouble(), any(ItemFlag.class));
     }
 
     @Test
@@ -99,6 +109,7 @@ class ConditionsManagementTest {
         HeroItemsAPI items = mock(HeroItemsAPI.class);
         ExtraKeyConditionsSelectable extra = new ExtraKeyConditionsSelectable();
         extra.enable = false;
+        extra.item = Rocket.R_310.getId();
 
         assertFalse(manager(mock(PluginAPI.class), items).useKeyWithConditions(extra));
         verify(items, never()).useItem(any(), anyDouble(), any(ItemFlag.class));
@@ -117,10 +128,14 @@ class ConditionsManagementTest {
     @Test
     void ignoresDisabledKeyEntries() {
         HeroItemsAPI items = mock(HeroItemsAPI.class);
+        when(items.getItem(Character.valueOf('A'))).thenReturn(mock(Item.class));
+
         ExtraKeyConditionsKey extra = new ExtraKeyConditionsKey();
         extra.enable = false;
+        extra.Key = Character.valueOf('A');
 
         assertFalse(manager(mock(PluginAPI.class), items).useKeyWithConditions(extra));
+        verify(items, never()).useItem(any(), anyDouble(), any(ItemFlag.class));
     }
 
     @Test
