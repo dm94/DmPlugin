@@ -32,7 +32,7 @@ public class DefenseConfig {
     public boolean helpAttack = true;
 
     @Option("defense.max_time_out")
-    @Number(min = 0, max = 180, step = 1)
+    @Number(min = 5, max = 180, step = 1)
     public int maxSecondsTimeOut = 10;
 
     @Option("pvp_module.max_range_enemy_attacked")
