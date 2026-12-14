@@ -4,15 +4,6 @@ plugins {
     jacoco
 }
 
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-    dependencies {
-        classpath("com.guardsquare", "proguard-gradle", "7.2.2")
-    }
-}
-
 repositories {
     mavenLocal()
     mavenCentral()
@@ -57,16 +48,6 @@ tasks.jacocoTestReport {
         csv.required.set(true)
         html.required.set(true)
     }
-}
-
-tasks.register<proguard.gradle.ProGuardTask>("proguard") {
-    dependsOn("uberJar")
-    configuration("proguard.conf")
-    dontnote()
-    dontwarn()
-
-    injars("./build/libs/DmPlugin-2.2.0.jar")
-    outjars("DmPlugin.jar")
 }
 
 tasks.register<Jar>("uberJar") {
