@@ -36,9 +36,9 @@ dependencies {
     api("eu.darkbot", "DarkBot", "66ae03e7ca")
     implementation(files("private.jar"))
 
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
-    testImplementation("org.mockito:mockito-core:4.10.0")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.3")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testImplementation("org.mockito:mockito-core:5.25.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.5")
 }
 
 jacoco {
