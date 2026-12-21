@@ -1,5 +1,8 @@
 package com.deeme.types;
 
+import com.github.manolo8.darkbot.Main;
+import com.github.manolo8.darkbot.config.Config;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -11,6 +14,17 @@ public final class DiagnosticLog {
     private DiagnosticLog() {
     }
 
+    private static boolean developerMode() {
+        Main main = Main.INSTANCE;
+        Config config = main == null ? null : main.config;
+        if (config == null || config.BOT_SETTINGS == null || config.BOT_SETTINGS.OTHER == null
+                || !config.BOT_SETTINGS.OTHER.DEV_STUFF) {
+            failures.clear();
+            return false;
+        }
+        return true;
+    }
+
     public static void error(String module, String operation, Throwable error) {
         failure(module, operation, error.getClass().getSimpleName());
     }
@@ -20,6 +34,9 @@ public final class DiagnosticLog {
     }
 
     static synchronized void failure(String module, String operation, String reason, long now) {
+        if (!developerMode()) {
+            return;
+        }
         String key = "[" + module + "] " + operation;
         Map<String, Long> reasons = failures.computeIfAbsent(key, ignored -> new HashMap<>());
         Long last = reasons.get(reason);
@@ -30,7 +47,7 @@ public final class DiagnosticLog {
     }
 
     public static synchronized void recovered(String module, String operation) {
-        if (!failures.isEmpty()) {
+        if (!failures.isEmpty() && developerMode()) {
             String key = "[" + module + "] " + operation;
             if (failures.remove(key) != null) {
                 System.out.println(key + " | RECOVERED");
