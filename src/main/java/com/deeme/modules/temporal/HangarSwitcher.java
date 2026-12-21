@@ -1,5 +1,7 @@
 package com.deeme.modules.temporal;
 
+import com.deeme.types.DiagnosticLog;
+
 import com.deeme.types.SharedFunctions;
 import com.github.manolo8.darkbot.Main;
 import com.github.manolo8.darkbot.backpage.HangarManager;
@@ -159,8 +161,9 @@ public class HangarSwitcher extends TemporalModule {
             } else {
                 goBack();
             }
+            DiagnosticLog.recovered("Hangar Switcher", "Switch tick");
         } catch (Exception e) {
-            System.err.println("[Hangar Switcher] Failed to switch hangar: " + e.getMessage());
+            DiagnosticLog.error("Hangar Switcher", "Switch tick", e);
         }
     }
 

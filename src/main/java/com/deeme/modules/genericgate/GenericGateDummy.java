@@ -1,5 +1,6 @@
 package com.deeme.modules.genericgate;
 
+import com.deeme.types.DiagnosticLog;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -171,8 +172,9 @@ public class GenericGateDummy extends CollectorModule implements Configurable<Co
             if (map != null && !portals.isEmpty() && map != starSystem.getCurrentMap()) {
                 this.bot.setModule(api.requireInstance(MapModule.class)).setTarget(map);
             }
+            DiagnosticLog.recovered("Generic Gate", "Select map");
         } catch (Exception e) {
-            System.out.println("Map not found" + e.getMessage());
+            DiagnosticLog.error("Generic Gate", "Select map", e);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.deeme.modules.guiexecutor;
 
+import com.deeme.types.DiagnosticLog;
 import eu.darkbot.api.managers.AuthAPI;
 import eu.darkbot.api.managers.ExtensionsAPI;
 
@@ -107,10 +108,9 @@ public class GuiExecutor implements Module, Configurable<GuiExecutorConfig> {
       selectedGui.click(step.x, step.y);
       waitUntil = System.currentTimeMillis() + (step.secondsToWait * 1000);
       currentStep++;
+      DiagnosticLog.recovered("GUI Executor", "Click step");
     } catch (Exception e) {
-      // Log error or handle exception
-      System.out.println("Error executing step: " + e.getMessage());
-      // Consider whether to retry, skip step, or abort execution
+      DiagnosticLog.error("GUI Executor", "Click step", e);
     }
   }
 
@@ -119,8 +119,9 @@ public class GuiExecutor implements Module, Configurable<GuiExecutorConfig> {
       try {
         api.requireAPI(eu.darkbot.api.managers.ConfigAPI.class)
             .setConfigProfile(config.profileToChange);
+        DiagnosticLog.recovered("GUI Executor", "Change profile");
       } catch (Exception e) {
-        System.out.println(e.getLocalizedMessage());
+        DiagnosticLog.error("GUI Executor", "Change profile", e);
       }
     }
   }

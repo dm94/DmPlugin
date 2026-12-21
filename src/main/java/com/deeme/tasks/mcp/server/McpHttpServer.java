@@ -1,5 +1,7 @@
 package com.deeme.tasks.mcp.server;
 
+import com.deeme.types.DiagnosticLog;
+
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -69,13 +71,14 @@ public class McpHttpServer {
                     System.out.println(
                             "[MCP Bridge] Port " + config.port + " was in use, using port " + port + " instead");
                 }
-                System.out.println("[MCP Bridge] Server started on http://" + config.host + ":" + port + "/mcp");
+                DiagnosticLog.recovered("MCP Bridge", "Start server");
+                System.out.println("[MCP Bridge] Server started on port " + port);
                 return;
             } catch (IOException e) {
                 if (attempt < maxAttempts - 1) {
                     port++;
                 } else {
-                    System.err.println("[MCP Bridge] Failed to start server: " + e.getMessage());
+                    DiagnosticLog.error("MCP Bridge", "Start server", e);
                 }
             }
         }
@@ -109,8 +112,9 @@ public class McpHttpServer {
             } else {
                 sendError(exchange, 405, "Method not allowed");
             }
+            DiagnosticLog.recovered("MCP Bridge", "Handle request");
         } catch (Exception e) {
-            System.err.println("[MCP Bridge] Error handling request: " + e.getMessage());
+            DiagnosticLog.error("MCP Bridge", "Handle request", e);
         }
     }
 
