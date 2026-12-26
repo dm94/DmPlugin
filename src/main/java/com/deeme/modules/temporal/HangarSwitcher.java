@@ -30,7 +30,6 @@ public class HangarSwitcher extends TemporalModule {
 
     private Integer activeHangar = null;
     private Integer hangarToChage = null;
-    private final Main main;
     private final HangarManager hangarManager;
     private State currentStatus;
 
@@ -69,9 +68,12 @@ public class HangarSwitcher extends TemporalModule {
 
     @Inject
     public HangarSwitcher(Main m, PluginAPI api, BotAPI bot, Integer hangar) {
+        this(m.backpage.hangarManager, api, bot, hangar);
+    }
+
+    HangarSwitcher(HangarManager hangarManager, PluginAPI api, BotAPI bot, Integer hangar) {
         super(bot);
-        this.main = m;
-        this.hangarManager = main.backpage.hangarManager;
+        this.hangarManager = hangarManager;
 
         this.api = api;
         this.heroapi = api.requireAPI(HeroAPI.class);
@@ -117,10 +119,9 @@ public class HangarSwitcher extends TemporalModule {
             if (hangarToChage == null) {
                 this.currentStatus = State.NO_HANGAR_ERROR;
                 goBack();
+                return;
             }
 
-            // Let DarkBot's safety take over while in danger, resuming the switch when it
-            // is safe
             if (!isDisconnect() && !safety.tick()) {
                 return;
             }
