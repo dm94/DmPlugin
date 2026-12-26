@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 import com.deeme.types.VerifierChecker;
 import com.deeme.types.backpage.Utils;
-import com.deemeplus.modules.monthlydeluxe.CalendarBonusBehaviour;
+import com.deemeplus.behaviors.monthlydeluxe.CalendarBonusBehaviour;
 
 import eu.darkbot.api.PluginAPI;
 import eu.darkbot.api.extensions.Feature;

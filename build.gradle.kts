@@ -1,15 +1,7 @@
 
 plugins {
     id("org.gradle.java-library")
-}
-
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-    dependencies {
-        classpath("com.guardsquare", "proguard-gradle", "7.2.2")
-    }
+    jacoco
 }
 
 repositories {
@@ -34,16 +26,28 @@ dependencies {
     api("eu.darkbot.DarkBotAPI", "darkbot-impl", "0.9.12")
     api("eu.darkbot", "DarkBot", "66ae03e7ca")
     implementation(files("private.jar"))
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testImplementation("org.mockito:mockito-core:5.25.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.5")
 }
 
-tasks.register<proguard.gradle.ProGuardTask>("proguard") {
-    dependsOn("uberJar")
-    configuration("proguard.conf")
-    dontnote()
-    dontwarn()
+jacoco {
+    toolVersion = "0.8.16"
+}
 
-    injars("./build/libs/DmPlugin-2.2.0.jar")
-    outjars("DmPlugin.jar")
+tasks.test {
+    useJUnitPlatform()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        csv.required.set(true)
+        html.required.set(true)
+    }
 }
 
 tasks.register<Jar>("uberJar") {

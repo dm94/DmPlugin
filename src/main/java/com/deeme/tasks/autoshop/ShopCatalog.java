@@ -1,5 +1,7 @@
 package com.deeme.tasks.autoshop;
 
+import com.deeme.types.DiagnosticLog;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -100,12 +102,14 @@ public final class ShopCatalog {
                 }
             }).whenComplete((ignored, error) -> {
                 if (error != null) {
-                    log("The shop list update failed: %s", error.getMessage());
+                    DiagnosticLog.error("AutoShop", "Refresh catalog", error);
+                } else {
+                    DiagnosticLog.recovered("AutoShop", "Refresh catalog");
                 }
             });
         } catch (RuntimeException e) {
             session.refreshing.set(false);
-            log("Could not start the shop list update: %s", e.getMessage());
+            DiagnosticLog.error("AutoShop", "Refresh catalog", e);
         }
     }
 
@@ -223,10 +227,12 @@ public final class ShopCatalog {
                         .getContent();
                 items = ShopPageParser.parse(html, page);
                 if (items == null) {
-                    log("Could not read the item list of the %s shop page.", page.getName());
+                    DiagnosticLog.failure("AutoShop", "Load " + page.name(), "Invalid item list");
+                } else {
+                    DiagnosticLog.recovered("AutoShop", "Load " + page.name());
                 }
             } catch (IOException | RuntimeException e) {
-                log("Could not load the %s shop page: %s", page.getName(), e.getMessage());
+                DiagnosticLog.error("AutoShop", "Load " + page.name(), e);
             }
         }
 

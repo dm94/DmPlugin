@@ -1,5 +1,7 @@
 package com.deeme.tasks.autoshop;
 
+import com.deeme.types.DiagnosticLog;
+
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
@@ -138,9 +140,10 @@ public class AutoShop implements Task, Configurable<Config>, InstructionProvider
         if (checkNormalCondition(itemConfig) && checkQuantityCondition(itemConfig.getQuantityCondition())) {
             try {
                 enqueuePurchase(itemConfig, shopItem);
+                DiagnosticLog.recovered("AutoShop", "Prepare purchase");
             } catch (RuntimeException e) {
                 updateLabel(shopItem.getDisplayName(), ShopState.PURCHASE_ERROR);
-                log("Could not prepare the purchase of %s: %s", shopItem.getDisplayName(), e.getMessage());
+                DiagnosticLog.error("AutoShop", "Prepare purchase", e);
             }
         }
     }
@@ -211,16 +214,16 @@ public class AutoShop implements Task, Configurable<Config>, InstructionProvider
         try {
             String response = purchase(data, amount);
             if (isSuccessful(response)) {
+                DiagnosticLog.recovered("AutoShop", "Purchase");
                 updateLabel(data.getDisplayName(), ShopState.PURCHASE_SUCCESS);
                 log("Purchased %s x%d.", data.getDisplayName(), amount);
             } else {
                 updateLabel(data.getDisplayName(), ShopState.PURCHASE_ERROR);
-                log("The server rejected the purchase of %s x%d: %s",
-                        data.getDisplayName(), amount, shortResponse(response));
+                DiagnosticLog.failure("AutoShop", "Purchase", "Rejected or invalid response");
             }
         } catch (Exception e) {
             updateLabel(data.getDisplayName(), ShopState.PURCHASE_ERROR);
-            log("The purchase of %s x%d failed: %s", data.getDisplayName(), amount, e.getMessage());
+            DiagnosticLog.error("AutoShop", "Purchase", e);
         }
 
         // The rest of the order waits for the next ticks, so it's sent in batches
@@ -262,14 +265,6 @@ public class AutoShop implements Task, Configurable<Config>, InstructionProvider
         } catch (RuntimeException e) {
             return false;
         }
-    }
-
-    private String shortResponse(String response) {
-        if (response == null) {
-            return "empty response";
-        }
-        String trimmed = response.trim();
-        return trimmed.length() > 200 ? trimmed.substring(0, 200) + "..." : trimmed;
     }
 
     /**

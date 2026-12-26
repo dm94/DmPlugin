@@ -36,6 +36,9 @@ public class BootyKeyResourceMapper {
      * @return Optional containing the resource name if mapping exists, empty otherwise
      */
     public static Optional<String> getResourceNameForBootyKey(Stats.BootyKey bootyKey) {
+        if (bootyKey == null) {
+            return Optional.empty();
+        }
         return Optional.ofNullable(BOOTY_RESOURCE_MAP.get(bootyKey));
     }
 }
