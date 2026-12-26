@@ -19,6 +19,7 @@ import eu.darkbot.shared.modules.TemporalModule;
 import eu.darkbot.shared.utils.SafetyFinder;
 
 public class HangarSwitcher extends TemporalModule {
+    private static final int MAX_SAFETY_FAILURES = 3;
     private final HeroAPI heroapi;
     private final BackpageAPI backpageAPI;
     private final PetAPI pet;
@@ -37,6 +38,7 @@ public class HangarSwitcher extends TemporalModule {
     private int hangarTry = 0;
     private boolean hangarChanged = false;
     private int checkCount = 0;
+    private int safetyFailures;
     private int additionalTime = 0;
 
     private enum State {
@@ -122,7 +124,7 @@ public class HangarSwitcher extends TemporalModule {
                 return;
             }
 
-            if (!isDisconnect() && !safety.tick()) {
+            if (!isDisconnect() && !isSafeToSwitch()) {
                 return;
             }
 
@@ -176,6 +178,22 @@ public class HangarSwitcher extends TemporalModule {
         } catch (Exception e) {
             DiagnosticLog.error("Hangar Switcher", "Switch tick", e);
         }
+    }
+
+    private boolean isSafeToSwitch() {
+        boolean safe;
+        try {
+            safe = safety.tick();
+        } catch (RuntimeException e) {
+            DiagnosticLog.error("Hangar Switcher", "Safety check", e);
+            if (++safetyFailures >= MAX_SAFETY_FAILURES) {
+                goBack();
+            }
+            return false;
+        }
+        safetyFailures = 0;
+        DiagnosticLog.recovered("Hangar Switcher", "Safety check");
+        return safe;
     }
 
     private void addWaitingTime(Integer time) {

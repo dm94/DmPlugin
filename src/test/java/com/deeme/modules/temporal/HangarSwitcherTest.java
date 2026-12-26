@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 
 class HangarSwitcherTest {
+    private final BotAPI bot = mock(BotAPI.class);
     private final SafetyFinder safety = mock(SafetyFinder.class);
     private final HangarManager hangars = mock(HangarManager.class);
     private final Gui disconnected = mock(Gui.class);
@@ -26,7 +27,33 @@ class HangarSwitcherTest {
         when(api.requireAPI(PetAPI.class)).thenReturn(mock(PetAPI.class));
         when(api.requireInstance(SafetyFinder.class)).thenReturn(safety);
         when(screen.getGui("lost_connection")).thenReturn(disconnected);
-        switcher = new HangarSwitcher(hangars, api, mock(BotAPI.class), 2);
+        switcher = new HangarSwitcher(hangars, api, bot, 2);
+    }
+
+    @Test
+    void abortsAfterThreeConsecutiveSafetyFailures() {
+        when(safety.tick()).thenThrow(new IllegalStateException());
+        switcher.onTickModule();
+        switcher.onTickModule();
+        verify(bot, never()).handleRefresh();
+        switcher.onTickModule();
+        verify(bot).handleRefresh();
+        verifyNoInteractions(hangars);
+    }
+
+    @Test
+    void escapingResetsFailureCountAndSwitchResumesWhenSafe() throws Exception {
+        when(safety.tick()).thenThrow(new IllegalStateException(), new IllegalStateException())
+                .thenReturn(false)
+                .thenThrow(new IllegalStateException())
+                .thenReturn(true);
+        for (int i = 0; i < 4; i++) {
+            switcher.onTickModule();
+        }
+        verifyNoInteractions(hangars);
+        verify(bot, never()).handleRefresh();
+        switcher.onTickModule();
+        verify(hangars).updateHangarList();
     }
 
     @Test
