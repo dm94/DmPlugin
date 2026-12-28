@@ -16,19 +16,21 @@ import eu.darkbot.api.managers.HeroAPI;
 import eu.darkbot.api.managers.PetAPI;
 import eu.darkbot.api.utils.Inject;
 import eu.darkbot.shared.modules.TemporalModule;
+import eu.darkbot.shared.utils.SafetyFinder;
 
 public class HangarSwitcher extends TemporalModule {
+    private static final int MAX_SAFETY_FAILURES = 3;
     private final HeroAPI heroapi;
     private final BackpageAPI backpageAPI;
     private final PetAPI pet;
     private final PluginAPI api;
+    private final SafetyFinder safety;
 
     private final Gui lostConnectionGUI;
     private final Gui logout;
 
     private Integer activeHangar = null;
     private Integer hangarToChage = null;
-    private final Main main;
     private final HangarManager hangarManager;
     private State currentStatus;
 
@@ -36,6 +38,7 @@ public class HangarSwitcher extends TemporalModule {
     private int hangarTry = 0;
     private boolean hangarChanged = false;
     private int checkCount = 0;
+    private int safetyFailures;
     private int additionalTime = 0;
 
     private enum State {
@@ -67,14 +70,18 @@ public class HangarSwitcher extends TemporalModule {
 
     @Inject
     public HangarSwitcher(Main m, PluginAPI api, BotAPI bot, Integer hangar) {
+        this(m.backpage.hangarManager, api, bot, hangar);
+    }
+
+    HangarSwitcher(HangarManager hangarManager, PluginAPI api, BotAPI bot, Integer hangar) {
         super(bot);
-        this.main = m;
-        this.hangarManager = main.backpage.hangarManager;
+        this.hangarManager = hangarManager;
 
         this.api = api;
         this.heroapi = api.requireAPI(HeroAPI.class);
         this.backpageAPI = api.requireAPI(BackpageAPI.class);
         this.pet = api.requireAPI(PetAPI.class);
+        this.safety = api.requireInstance(SafetyFinder.class);
         this.hangarToChage = hangar;
         this.checkCount = 0;
 
@@ -114,7 +121,13 @@ public class HangarSwitcher extends TemporalModule {
             if (hangarToChage == null) {
                 this.currentStatus = State.NO_HANGAR_ERROR;
                 goBack();
+                return;
             }
+
+            if (!isDisconnect() && !isSafeToSwitch()) {
+                return;
+            }
+
             if (waitinUntil > System.currentTimeMillis()) {
                 return;
             }
@@ -165,6 +178,22 @@ public class HangarSwitcher extends TemporalModule {
         } catch (Exception e) {
             DiagnosticLog.error("Hangar Switcher", "Switch tick", e);
         }
+    }
+
+    private boolean isSafeToSwitch() {
+        boolean safe;
+        try {
+            safe = safety.tick();
+        } catch (RuntimeException e) {
+            DiagnosticLog.error("Hangar Switcher", "Safety check", e);
+            if (++safetyFailures >= MAX_SAFETY_FAILURES) {
+                goBack();
+            }
+            return false;
+        }
+        safetyFailures = 0;
+        DiagnosticLog.recovered("Hangar Switcher", "Safety check");
+        return safe;
     }
 
     private void addWaitingTime(Integer time) {
